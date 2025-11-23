@@ -1,34 +1,60 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-    <title>Registration Form</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Event Registration</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
 </head>
 <body>
-    <h2>Event Registration</h2>
+    <div class="container">
+        <h2>Event Registration</h2>
+        <p class="subtitle">Join us for an amazing experience</p>
 
-    <form action="/submit" method="POST">
+        <form action="/submit" method="POST">
 
-        <label>Full Name:</label><br>
-        <input type="text" name="full_name" required><br><br>
+            <div class="form-group">
+                <label for="full_name">Full Name</label>
+                <input type="text" id="full_name" name="full_name" required>
+            </div>
 
-        <label>Email:</label><br>
-        <input type="email" name="email" required><br><br>
+            <div class="form-group">
+                <label for="email">Email Address</label>
+                <input type="email" id="email" name="email" required>
+            </div>
 
-        <label>Meals:</label><br>
-        <select name="meals" required>
-            <option value="Vegetarian">Vegetarian</option>
-            <option value="Vegan">Vegan</option>
-            <option value="Regular">Regular</option>
-        </select><br><br>
+            <div class="form-group">
+                <label for="meals">Meal Preference</label>
+                <select id="meals" name="meals" required>
+                    <option value="">-- Select an option --</option>
+                    <option value="Vegetarian">Vegetarian</option>
+                    <option value="Vegan">Vegan</option>
+                    <option value="Regular">Regular</option>
+                </select>
+            </div>
 
-        <label>Activities:</label><br>
-        <input type="checkbox" name="activities" value="Hiking"> Hiking<br>
-        <input type="checkbox" name="activities" value="Swimming"> Swimming<br>
-        <input type="checkbox" name="activities" value="Games"> Games<br><br>
+            <div class="form-group">
+                <label>Activities of Interest</label>
+                <div class="checkbox-group">
+                    <div class="checkbox-item">
+                        <input type="checkbox" id="hiking" name="activities" value="Hiking">
+                        <label for="hiking">Hiking</label>
+                    </div>
+                    <div class="checkbox-item">
+                        <input type="checkbox" id="swimming" name="activities" value="Swimming">
+                        <label for="swimming">Swimming</label>
+                    </div>
+                    <div class="checkbox-item">
+                        <input type="checkbox" id="games" name="activities" value="Games">
+                        <label for="games">Games</label>
+                    </div>
+                </div>
+            </div>
 
-        <button type="submit">Submit</button>
+            <button type="submit">Register Now</button>
 
-    </form>
+        </form>
+    </div>
 
 </body>
 </html>

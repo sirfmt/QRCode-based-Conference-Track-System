@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QR Code Scanner</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+    <style>
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 700px;
+            width: 100%;
+        }
+
+        h2 {
+            color: #333;
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 28px;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #999;
+            margin-bottom: 30px;
+            font-size: 14px;
+        }
+
+        .scanner-container {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+            margin-bottom: 30px;
+        }
+
+        video {
+            width: 100%;
+            max-width: 100%;
+            height: auto;
+            border-radius: 8px;
+            display: block;
+            background-color: #000;
+            margin-bottom: 20px;
+        }
+
+        canvas {
+            display: none;
+        }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        .controls button {
+            padding: 12px 25px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .controls button:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.6);
+        }
+
+        .controls button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            box-shadow: none;
+        }
+
+        .status {
+            text-align: center;
+            padding: 15px;
+            border-radius: 6px;
+            margin: 20px 0;
+            font-weight: 600;
+            display: none;
+        }
+
+        .status.success {
+            background-color: #d4edda;
+            color: #155724;
+            border: 2px solid #155724;
+        }
+
+        .status.error {
+            background-color: #f8d7da;
+            color: #721c24;
+            border: 2px solid #721c24;
+        }
+
+        .status.scanning {
+            background-color: #d1ecf1;
+            color: #0c5460;
+            border: 2px solid #0c5460;
+        }
+
+        .info-container {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+            margin-bottom: 30px;
+        }
+
+        .info-container h3 {
+            color: #333;
+            margin-bottom: 20px;
+            font-size: 20px;
+        }
+
+        .info-section {
+            background: linear-gradient(135deg, #f0f4ff 0%, #f9f6ff 100%);
+            padding: 20px;
+            border-left: 5px solid #667eea;
+            border-radius: 6px;
+            margin-bottom: 15px;
+        }
+
+        .info-section h4 {
+            color: #667eea;
+            margin: 0 0 15px 0;
+            font-size: 16px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .info-field {
+            margin: 12px 0;
+            display: flex;
+            align-items: flex-start;
+            gap: 15px;
+        }
+
+        .info-field strong {
+            color: #555;
+            min-width: 120px;
+            font-weight: 600;
+        }
+
+        .info-field span {
+            color: #777;
+            flex: 1;
+            word-break: break-word;
+            line-height: 1.5;
+        }
+
+        .no-data {
+            color: #999;
+            font-style: italic;
+            text-align: center;
+            padding: 40px 20px;
+            background: #f9f9f9;
+            border-radius: 6px;
+            border: 2px dashed #ddd;
+        }
+
+        .back-link {
+            text-align: center;
+        }
+
+        .back-link a {
+            color: white;
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 14px;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .back-link a:hover {
+            text-decoration: underline;
+        }
+
+        @media (max-width: 600px) {
+            .scanner-container,
+            .info-container {
+                padding: 20px;
+            }
+
+            h2 {
+                font-size: 24px;
+            }
+
+            .controls {
+                flex-direction: column;
+            }
+
+            .controls button {
+                width: 100%;
+            }
+
+            .info-field {
+                flex-direction: column;
+                gap: 5px;
+            }
+
+            .info-field strong {
+                min-width: auto;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h2>📱 QR Code Scanner</h2>
+        <p class="subtitle">Scan a registration QR code to view attendee information</p>
+
+        <div class="scanner-container">
+            <div class="status scanning" id="status" style="display:none;">
+                ✓ Scanning... Point camera at a QR code
+            </div>
+            
+            <div class="controls">
+                <button id="startBtn" onclick="startScanner()">Start Scanner</button>
+                <button id="stopBtn" onclick="stopScanner()" disabled>Stop Scanner</button>
+            </div>
+
+            <video id="video" autoplay muted playsinline style="display:none;"></video>
+            <canvas id="canvas"></canvas>
+        </div>
+
+        <div class="info-container">
+            <h3>Registration Information</h3>
+            <div id="infoDisplay" class="no-data">👇 Scan a QR code to view registration details</div>
+        </div>
+
+        <div class="back-link">
+            <a href="/">← Back to Home</a>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+    <script>
+        let video;
+        let canvas;
+        let scanning = false;
+        let animationFrameId;
+
+        function startScanner() {
+            video = document.getElementById('video');
+            canvas = document.getElementById('canvas');
+            const startBtn = document.getElementById('startBtn');
+            const stopBtn = document.getElementById('stopBtn');
+            const status = document.getElementById('status');
+
+            navigator.mediaDevices.getUserMedia({
+                video: { facingMode: 'environment' }
+            }).then(stream => {
+                video.srcObject = stream;
+                video.style.display = 'block';
+                status.style.display = 'block';
+                startBtn.disabled = true;
+                stopBtn.disabled = false;
+                scanning = true;
+                scanQRCode();
+            }).catch(err => {
+                alert('Unable to access camera: ' + err.message);
+            });
+        }
+
+        function stopScanner() {
+            scanning = false;
+            const video = document.getElementById('video');
+            const status = document.getElementById('status');
+            const startBtn = document.getElementById('startBtn');
+            const stopBtn = document.getElementById('stopBtn');
+
+            if (video.srcObject) {
+                video.srcObject.getTracks().forEach(track => track.stop());
+            }
+            video.style.display = 'none';
+            status.style.display = 'none';
+            startBtn.disabled = false;
+            stopBtn.disabled = true;
+            
+            if (animationFrameId) {
+                cancelAnimationFrame(animationFrameId);
+            }
+        }
+
+        function scanQRCode() {
+            const video = document.getElementById('video');
+            const canvas = document.getElementById('canvas');
+
+            if (video.readyState === video.HAVE_ENOUGH_DATA) {
+                canvas.width = video.videoWidth;
+                canvas.height = video.videoHeight;
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(video, 0, 0);
+
+                try {
+                    const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                    const code = jsQR(imageData.data, imageData.width, imageData.height);
+
+                    if (code) {
+                        handleQRData(code.data);
+                        return;
+                    }
+                } catch (err) {
+                    console.error('QR scan error:', err);
+                }
+            }
+
+            if (scanning) {
+                animationFrameId = requestAnimationFrame(scanQRCode);
+            }
+        }
+
+        function handleQRData(qrData) {
+            fetch('/decode-qr', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ qr_data: qrData })
+            })
+            .then(response => response.json())
+            .then(result => {
+                if (result.success) {
+                    displayInfo(result.data);
+                    stopScanner();
+                } else {
+                    showError(result.error || 'Failed to decode QR code');
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                showError('Error processing QR code');
+            });
+        }
+
+        function displayInfo(data) {
+            const infoDisplay = document.getElementById('infoDisplay');
+            
+            let html = '<div class="info-section">';
+            html += '<h4>✓ Registration Confirmed</h4>';
+            
+            html += '<div class="info-field">';
+            html += '<strong>ID:</strong>';
+            html += '<span>' + escapeHtml(data.id || 'N/A') + '</span>';
+            html += '</div>';
+            
+            html += '<div class="info-field">';
+            html += '<strong>Full Name:</strong>';
+            html += '<span>' + escapeHtml(data.full_name || 'N/A') + '</span>';
+            html += '</div>';
+            
+            html += '<div class="info-field">';
+            html += '<strong>Email:</strong>';
+            html += '<span>' + escapeHtml(data.email || 'N/A') + '</span>';
+            html += '</div>';
+            
+            html += '<div class="info-field">';
+            html += '<strong>Meals:</strong>';
+            html += '<span>' + escapeHtml(data.meals || 'N/A') + '</span>';
+            html += '</div>';
+            
+            if (data.activities && data.activities.length > 0) {
+                html += '<div class="info-field">';
+                html += '<strong>Activities:</strong>';
+                html += '<span>' + escapeHtml(data.activities.join(', ')) + '</span>';
+                html += '</div>';
+            }
+            
+            html += '</div>';
+            
+            infoDisplay.innerHTML = html;
+        }
+
+        function showError(message) {
+            const infoDisplay = document.getElementById('infoDisplay');
+            infoDisplay.innerHTML = '<div class="status error">⚠ ' + escapeHtml(message) + '</div>';
+        }
+
+        function escapeHtml(text) {
+            const map = {
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#039;'
+            };
+            return text.replace(/[&<>"']/g, m => map[m]);
+        }
+    </script>
+</body>
+</html>

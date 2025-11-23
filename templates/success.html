@@ -1,14 +1,113 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-    <title>Success</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Registration Successful</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+    <style>
+        .success-container {
+            text-align: center;
+        }
+
+        .success-icon {
+            font-size: 60px;
+            margin-bottom: 20px;
+            animation: slideIn 0.5s ease-out;
+        }
+
+        .success-message {
+            color: #667eea;
+            font-size: 24px;
+            font-weight: 600;
+            margin-bottom: 10px;
+        }
+
+        .success-subtext {
+            color: #999;
+            font-size: 16px;
+            margin-bottom: 40px;
+        }
+
+        .qr-code-box {
+            background: #f9f9f9;
+            padding: 30px;
+            border-radius: 12px;
+            display: inline-block;
+            margin: 30px 0;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        .qr-code-box img {
+            width: 250px;
+            height: 250px;
+            border: 3px solid #667eea;
+            border-radius: 8px;
+        }
+
+        .qr-label {
+            color: #666;
+            font-size: 14px;
+            margin-top: 15px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .action-buttons {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            margin-top: 40px;
+            flex-wrap: wrap;
+        }
+
+        .action-buttons a {
+            padding: 12px 30px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            text-decoration: none;
+            border-radius: 6px;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            font-size: 14px;
+        }
+
+        .action-buttons a:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.6);
+        }
+
+        .action-buttons .secondary {
+            background: white;
+            color: #667eea;
+            border: 2px solid #667eea;
+        }
+
+        .action-buttons .secondary:hover {
+            background: #f0f0f0;
+        }
+    </style>
 </head>
 <body>
+    <div class="container success-container">
+        <div class="success-icon">✓</div>
+        <h2 class="success-message">Thank you, {{ full_name }}!</h2>
+        <p class="success-subtext">Your registration was successful</p>
 
-<h2>Thank you {{ full_name }}!</h2>
-<p>Your registration was successful. Your QR code is below:</p>
+        <div class="qr-code-box">
+            <img src="/qr_codes/{{ qr_image }}" alt="Your QR Code">
+            <p class="qr-label">Your QR Code</p>
+        </div>
 
-<img src="/qr_codes/{{ qr_image }}" alt="QR Code">
+        <p style="color: #666; margin: 30px 0;">Save or screenshot your QR code. You'll need it to check in at the event.</p>
 
+        <div class="action-buttons">
+            <a href="/">← Back to Home</a>
+            <a href="/scanner" class="secondary">Scan QR Code →</a>
+        </div>
+    </div>
 </body>
 </html>
