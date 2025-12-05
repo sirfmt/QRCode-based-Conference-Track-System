@@ -222,30 +222,127 @@
                 min-width: auto;
             }
         }
+
+        /* Tab Styling */
+        .tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 30px;
+            border-bottom: 2px solid #ddd;
+        }
+
+        .tab-button {
+            padding: 12px 25px;
+            background: white;
+            color: #667eea;
+            border: none;
+            border-bottom: 3px solid transparent;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            transition: all 0.3s ease;
+        }
+
+        .tab-button.active {
+            color: #667eea;
+            border-bottom-color: #667eea;
+        }
+
+        .tab-button:hover {
+            color: #764ba2;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .meal-result {
+            margin-top: 20px;
+            padding: 20px;
+            border-radius: 8px;
+            text-align: center;
+            font-weight: 600;
+        }
+
+        .meal-result.success {
+            background-color: #d4edda;
+            color: #155724;
+            border: 2px solid #155724;
+        }
+
+        .meal-result.error {
+            background-color: #f8d7da;
+            color: #721c24;
+            border: 2px solid #721c24;
+        }
+
+        .meal-ticket-count {
+            font-size: 18px;
+            margin-top: 10px;
+            font-weight: bold;
+        }
     </style>
+
 </head>
 <body>
     <div class="container">
         <h2>📱 QR Code Scanner</h2>
-        <p class="subtitle">Scan a registration QR code to view attendee information</p>
+        <p class="subtitle">Scan QR codes to manage registrations and meals</p>
 
-        <div class="scanner-container">
-            <div class="status scanning" id="status" style="display:none;">
-                ✓ Scanning... Point camera at a QR code
-            </div>
-            
-            <div class="controls">
-                <button id="startBtn" onclick="startScanner()">Start Scanner</button>
-                <button id="stopBtn" onclick="stopScanner()" disabled>Stop Scanner</button>
-            </div>
-
-            <video id="video" autoplay muted playsinline style="display:none;"></video>
-            <canvas id="canvas"></canvas>
+        <!-- Tab Navigation -->
+        <div class="tabs">
+            <button class="tab-button active" onclick="switchTab('registration')">Registration</button>
+            <button class="tab-button" onclick="switchTab('meals')">Meal Check-In</button>
         </div>
 
-        <div class="info-container">
-            <h3>Registration Information</h3>
-            <div id="infoDisplay" class="no-data">👇 Scan a QR code to view registration details</div>
+        <!-- Registration Scanner Tab -->
+        <div id="registration" class="tab-content active">
+            <div class="scanner-container">
+                <div class="status scanning" id="status" style="display:none;">
+                    ✓ Scanning... Point camera at a QR code
+                </div>
+                
+                <div class="controls">
+                    <button id="startBtn" onclick="startScanner()">Start Scanner</button>
+                    <button id="stopBtn" onclick="stopScanner()" disabled>Stop Scanner</button>
+                </div>
+
+                <video id="video" autoplay muted playsinline style="display:none;"></video>
+                <canvas id="canvas"></canvas>
+            </div>
+
+            <div class="info-container">
+                <h3>Registration Information</h3>
+                <div id="infoDisplay" class="no-data">👇 Scan a QR code to view registration details</div>
+            </div>
+        </div>
+
+        <!-- Meal Scanner Tab -->
+        <div id="meals" class="tab-content">
+            <div class="scanner-container">
+                <div class="status scanning" id="mealStatus" style="display:none;">
+                    ✓ Scanning... Point camera at a meal QR code
+                </div>
+                
+                <div class="controls">
+                    <button id="mealStartBtn" onclick="startMealScanner()">Start Meal Scanner</button>
+                    <button id="mealStopBtn" onclick="stopMealScanner()" disabled>Stop Meal Scanner</button>
+                </div>
+
+                <video id="mealVideo" autoplay muted playsinline style="display:none;"></video>
+                <canvas id="mealCanvas"></canvas>
+            </div>
+
+            <div class="info-container">
+                <h3>Meal Check-In</h3>
+                <div id="mealDisplay" class="no-data">👇 Scan a QR code to process meal check-in</div>
+            </div>
         </div>
 
         <div class="back-link">
@@ -260,6 +357,34 @@
         let scanning = false;
         let animationFrameId;
 
+        let mealVideo;
+        let mealCanvas;
+        let mealScanning = false;
+        let mealAnimationFrameId;
+
+        // Tab switching function
+        function switchTab(tabName) {
+            // Hide all tab contents
+            document.getElementById('registration').classList.remove('active');
+            document.getElementById('meals').classList.remove('active');
+            
+            // Remove active class from all buttons
+            document.querySelectorAll('.tab-button').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            
+            // Show selected tab
+            document.getElementById(tabName).classList.add('active');
+            
+            // Add active class to clicked button
+            event.target.classList.add('active');
+            
+            // Stop any active scanners when switching tabs
+            if (scanning) stopScanner();
+            if (mealScanning) stopMealScanner();
+        }
+
+        // ===== REGISTRATION SCANNER =====
         function startScanner() {
             video = document.getElementById('video');
             canvas = document.getElementById('canvas');
@@ -379,6 +504,11 @@
             html += '<span>' + escapeHtml(data.meals || 'N/A') + '</span>';
             html += '</div>';
             
+            html += '<div class="info-field">';
+            html += '<strong>Meal Tickets:</strong>';
+            html += '<span>' + escapeHtml(data.meal_tickets || 'N/A') + '</span>';
+            html += '</div>';
+            
             if (data.activities && data.activities.length > 0) {
                 html += '<div class="info-field">';
                 html += '<strong>Activities:</strong>';
@@ -394,6 +524,131 @@
         function showError(message) {
             const infoDisplay = document.getElementById('infoDisplay');
             infoDisplay.innerHTML = '<div class="status error">⚠ ' + escapeHtml(message) + '</div>';
+        }
+
+        // ===== MEAL SCANNER =====
+        function startMealScanner() {
+            mealVideo = document.getElementById('mealVideo');
+            mealCanvas = document.getElementById('mealCanvas');
+            const startBtn = document.getElementById('mealStartBtn');
+            const stopBtn = document.getElementById('mealStopBtn');
+            const status = document.getElementById('mealStatus');
+
+            navigator.mediaDevices.getUserMedia({
+                video: { facingMode: 'environment' }
+            }).then(stream => {
+                mealVideo.srcObject = stream;
+                mealVideo.style.display = 'block';
+                status.style.display = 'block';
+                startBtn.disabled = true;
+                stopBtn.disabled = false;
+                mealScanning = true;
+                scanMealQRCode();
+            }).catch(err => {
+                alert('Unable to access camera: ' + err.message);
+            });
+        }
+
+        function stopMealScanner() {
+            mealScanning = false;
+            const video = document.getElementById('mealVideo');
+            const status = document.getElementById('mealStatus');
+            const startBtn = document.getElementById('mealStartBtn');
+            const stopBtn = document.getElementById('mealStopBtn');
+
+            if (video.srcObject) {
+                video.srcObject.getTracks().forEach(track => track.stop());
+            }
+            video.style.display = 'none';
+            status.style.display = 'none';
+            startBtn.disabled = false;
+            stopBtn.disabled = true;
+            
+            if (mealAnimationFrameId) {
+                cancelAnimationFrame(mealAnimationFrameId);
+            }
+        }
+
+        function scanMealQRCode() {
+            const video = document.getElementById('mealVideo');
+            const canvas = document.getElementById('mealCanvas');
+
+            if (video.readyState === video.HAVE_ENOUGH_DATA) {
+                canvas.width = video.videoWidth;
+                canvas.height = video.videoHeight;
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(video, 0, 0);
+
+                try {
+                    const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                    const code = jsQR(imageData.data, imageData.width, imageData.height);
+
+                    if (code) {
+                        handleMealQRData(code.data);
+                        return;
+                    }
+                } catch (err) {
+                    console.error('QR scan error:', err);
+                }
+            }
+
+            if (mealScanning) {
+                mealAnimationFrameId = requestAnimationFrame(scanMealQRCode);
+            }
+        }
+
+        function handleMealQRData(qrData) {
+            fetch('/scan-meal', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ qr_data: qrData })
+            })
+            .then(response => response.json())
+            .then(result => {
+                if (result.success) {
+                    displayMealInfo(result.data, result.remaining_tickets);
+                    stopMealScanner();
+                } else {
+                    showMealError(result.error || 'Failed to process meal check-in');
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                showMealError('Error processing meal check-in');
+            });
+        }
+
+        function displayMealInfo(data, remainingTickets) {
+            const mealDisplay = document.getElementById('mealDisplay');
+            
+            let html = '<div class="info-section">';
+            html += '<h4>✓ Meal Check-In Successful</h4>';
+            
+            html += '<div class="info-field">';
+            html += '<strong>Full Name:</strong>';
+            html += '<span>' + escapeHtml(data.full_name || 'N/A') + '</span>';
+            html += '</div>';
+            
+            html += '<div class="info-field">';
+            html += '<strong>Meal Type:</strong>';
+            html += '<span>' + escapeHtml(data.meals || 'N/A') + '</span>';
+            html += '</div>';
+            
+            html += '<div class="meal-result success">';
+            html += 'Meal ticket redeemed!';
+            html += '<div class="meal-ticket-count">Remaining Tickets: <strong>' + remainingTickets + '</strong></div>';
+            html += '</div>';
+            
+            html += '</div>';
+            
+            mealDisplay.innerHTML = html;
+        }
+
+        function showMealError(message) {
+            const mealDisplay = document.getElementById('mealDisplay');
+            mealDisplay.innerHTML = '<div class="meal-result error">⚠ ' + escapeHtml(message) + '</div>';
         }
 
         function escapeHtml(text) {

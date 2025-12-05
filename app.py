@@ -27,10 +27,21 @@ def init_db():
             full_name TEXT NOT NULL,
             email TEXT NOT NULL,
             meals TEXT NOT NULL,
+            meal_tickets INTEGER NOT NULL DEFAULT 1,
             activities TEXT,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
     """)
+    
+    # Migration: Add meal_tickets column if it doesn't exist
+    cursor.execute("PRAGMA table_info(registrations)")
+    columns = [column[1] for column in cursor.fetchall()]
+    
+    if 'meal_tickets' not in columns:
+        cursor.execute("""
+            ALTER TABLE registrations ADD COLUMN meal_tickets INTEGER NOT NULL DEFAULT 1
+        """)
+    
     conn.commit()
     conn.close()
 
@@ -73,6 +84,7 @@ def qr_codes(filename):
 def submit():
     full_name = request.form.get("full_name")
     meals = request.form.get("meals")
+    meal_tickets = request.form.get("meal_tickets")
     activities = request.form.getlist("activities")
     email = request.form.get("email")
 
@@ -87,6 +99,7 @@ def submit():
         "id": user_id,
         "full_name": full_name,
         "meals": meals,
+        "meal_tickets": meal_tickets,
         "activities": activities,
         "email": email
     }
@@ -95,9 +108,9 @@ def submit():
     conn = sqlite3.connect(DATABASE)
     cursor = conn.cursor()
     cursor.execute("""
-        INSERT INTO registrations (id, full_name, email, meals, activities)
-        VALUES (?, ?, ?, ?, ?)
-    """, (user_id, full_name, email, meals, activities_str))
+        INSERT INTO registrations (id, full_name, email, meals, meal_tickets, activities)
+        VALUES (?, ?, ?, ?, ?, ?)
+    """, (user_id, full_name, email, meals, meal_tickets, activities_str))
     conn.commit()
     conn.close()
 
@@ -154,6 +167,73 @@ def decode_qr():
             "success": False,
             "error": "Invalid QR code data"
         }, 400
+
+# -------------------
+# ROUTE: PROCESS MEAL SCAN
+# -------------------
+@app.route("/scan-meal", methods=["POST"])
+def scan_meal():
+    """Process meal ticket deduction and return updated count"""
+    qr_data = request.json.get("qr_data")
+    
+    try:
+        data = json.loads(qr_data)
+        user_id = data.get("id")
+        
+        if not user_id:
+            return {
+                "success": False,
+                "error": "Invalid QR code - no user ID found"
+            }, 400
+        
+        # Get current meal tickets
+        conn = sqlite3.connect(DATABASE)
+        cursor = conn.cursor()
+        cursor.execute("SELECT meal_tickets FROM registrations WHERE id = ?", (user_id,))
+        result = cursor.fetchone()
+        
+        if not result:
+            conn.close()
+            return {
+                "success": False,
+                "error": "User not found in database"
+            }, 404
+        
+        current_tickets = result[0]
+        
+        if current_tickets <= 0:
+            conn.close()
+            return {
+                "success": False,
+                "error": "No meal tickets remaining",
+                "remaining": 0
+            }, 400
+        
+        # Deduct one meal ticket
+        new_tickets = current_tickets - 1
+        cursor.execute(
+            "UPDATE registrations SET meal_tickets = ? WHERE id = ?",
+            (new_tickets, user_id)
+        )
+        conn.commit()
+        conn.close()
+        
+        return {
+            "success": True,
+            "data": data,
+            "previous_tickets": current_tickets,
+            "remaining_tickets": new_tickets
+        }
+    except json.JSONDecodeError:
+        return {
+            "success": False,
+            "error": "Invalid QR code data"
+        }, 400
+    except Exception as e:
+        return {
+            "success": False,
+            "error": str(e)
+        }, 500
 
 # -------------------
 # RUN APP
